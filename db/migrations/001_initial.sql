@@ -1,8 +1,6 @@
 -- Initial PostgreSQL schema for the exterior renovation estimator.
 -- IDs are application-generated text IDs so they can match local-first/offline workflows.
 
-BEGIN;
-
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -340,4 +338,3 @@ CREATE TRIGGER set_output_artifacts_updated_at BEFORE UPDATE ON output_artifacts
 DROP TRIGGER IF EXISTS set_activity_events_updated_at ON activity_events;
 CREATE TRIGGER set_activity_events_updated_at BEFORE UPDATE ON activity_events FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-COMMIT;

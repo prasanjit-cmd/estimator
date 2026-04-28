@@ -1,9 +1,29 @@
-import 'dotenv/config';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import pg from 'pg';
 
 const { Client } = pg;
 
+async function loadEnvFile() {
+  const envPath = path.join(process.cwd(), '.env');
+  try {
+    const envText = await fs.readFile(envPath, 'utf8');
+    for (const line of envText.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const equalsIndex = trimmed.indexOf('=');
+      if (equalsIndex === -1) continue;
+      const key = trimmed.slice(0, equalsIndex).trim();
+      const value = trimmed.slice(equalsIndex + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (key && process.env[key] === undefined) process.env[key] = value;
+    }
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
 async function main() {
+  await loadEnvFile();
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL is required');
