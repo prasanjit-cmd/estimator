@@ -6,11 +6,15 @@ Multifamily exterior renovation estimating requires a lead estimator, PM, or sal
 
 Estimator solves this by turning local project inputs into a structured draft estimate package: scope breakdown, takeoff assumptions, labor/material pricing from a user-uploaded cost library, exclusions, risks, confidence ranges, client-ready outputs, and an internal review summary. It stays local-first for the prototype and requires lead-estimator approval before final pricing.
 
+---
+
 ## Target Users
 
 - **Lead estimator**: owns final pricing approval, reviews assumptions, validates quantities, adjusts markups/contingencies, and releases the client-ready package.
 - **Project managers**: prepare or review early budget ranges, identify operational constraints, add site/access/schedule assumptions, and help resolve missing scope details.
 - **Sales reps**: intake project briefs, upload available documents/photos, generate early draft estimate packages, and route unresolved assumptions to the lead estimator.
+
+---
 
 ## Core Capabilities
 
@@ -48,6 +52,8 @@ Estimator solves this by turning local project inputs into a structured draft es
    - Produce client-ready estimate package outputs in PDF, Markdown, and spreadsheet formats.
    - Produce an internal review summary for the lead estimator showing blockers, assumptions, risk items, cost-library gaps, and approval status.
    - Prevent final pricing status until lead-estimator approval is recorded.
+
+---
 
 ## User Flows
 
@@ -91,12 +97,16 @@ Estimator solves this by turning local project inputs into a structured draft es
 3. Estimator flags changed assumptions, added/removed scope, quantity deltas, and pricing impacts.
 4. Lead estimator reviews the revision before any approved package is regenerated.
 
+---
+
 ## Channels & Integrations
 
 - **Primary channel**: OpenClaw chat interface for intake, Q&A, and guided estimate drafting.
 - **Mission Control dashboard**: project list, estimate detail, assumptions, takeoff, pricing, exclusions, risks, review, and outputs.
 - **File uploads**: local-first handling of PDFs, images/photos, drawings/plans, spreadsheets, and pasted text.
 - **External integrations**: none in prototype. Future integrations with RSMeans, Procore, STACK, PlanSwift, Togal, supplier quotes, or cloud storage require explicit configuration and separate approval.
+
+---
 
 ## Data Requirements
 
@@ -122,6 +132,8 @@ Estimator solves this by turning local project inputs into a structured draft es
 - Typical project may include 5–50 uploaded files, 20–300 extracted facts, 10–150 line items, and 10–50 assumptions/exclusions.
 - Cost-library spreadsheets may contain hundreds to thousands of rows.
 - Updates occur manually when users upload documents, answer questions, import cost libraries, or generate outputs.
+
+---
 
 ## Dashboard Requirements
 
@@ -173,6 +185,8 @@ Estimator solves this by turning local project inputs into a structured draft es
 - Internal review summary: blockers, recommended changes, low-confidence drivers, pricing range rationale.
 - Output artifacts: PDF, Markdown, spreadsheet generation status and download links.
 
+---
+
 ## Memory & Context
 
 Estimator should remember:
@@ -184,6 +198,8 @@ Estimator should remember:
 - User role context: lead estimator approval authority versus PM/sales draft contributors.
 
 Estimator should not silently reuse sensitive client data across unrelated projects without traceability. Reused assumptions must show their source and allow editing.
+
+---
 
 ## Success Criteria
 

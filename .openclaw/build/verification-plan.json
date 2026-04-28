@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-04-28T10:12:15.745Z",
+  "agentName": "Estimator",
+  "checks": [
+    {
+      "id": "deps",
+      "command": "cd $HOME/.openclaw/workspace && npm install 2>&1",
+      "successCondition": "exitCode === 0",
+      "maxAttempts": 3
+    },
+    {
+      "id": "compile",
+      "command": "cd $HOME/.openclaw/workspace && npx tsc --noEmit 2>&1",
+      "successCondition": "exitCode === 0",
+      "maxAttempts": 5
+    },
+    {
+      "id": "dashboard_build",
+      "command": "cd $HOME/.openclaw/workspace/dashboard && npx vite build --outDir dist 2>&1",
+      "successCondition": "exitCode === 0 and dashboard/dist/index.html exists",
+      "maxAttempts": 3
+    },
+    {
+      "id": "database",
+      "command": "cd $HOME/.openclaw/workspace && npm run db:migrate 2>&1",
+      "successCondition": "exitCode === 0 and tables exist: estimate_projects, input_documents, extracted_facts, cost_library_versions, cost_items, assumptions, scope_items, takeoff_quantities, estimate_line_items, exclusions, risk_items, approval_records, output_artifacts, activity_events",
+      "maxAttempts": 3
+    },
+    {
+      "id": "service_backend",
+      "command": "sleep 3 && curl -sf http://localhost:3100/health 2>&1",
+      "successCondition": "HTTP 200 response",
+      "maxAttempts": 3,
+      "setup": "cd $HOME/.openclaw/workspace && if [ -f $HOME/.openclaw/workspace/.openclaw/.env ]; then set -a; . $HOME/.openclaw/workspace/.openclaw/.env 2>/dev/null; set +a; fi && kill $(cat /tmp/agent-backend.pid 2>/dev/null) 2>/dev/null; fuser -k 3100/tcp 2>/dev/null; sleep 1 && PORT=3100 nohup npx tsx backend/index.ts > /tmp/agent-backend.log 2>&1 & echo $! > /tmp/agent-backend.pid"
+    },
+    {
+      "id": "service_dashboard",
+      "command": "curl -sf http://localhost:3200/ 2>&1",
+      "successCondition": "HTTP 200 response",
+      "maxAttempts": 2,
+      "setup": "kill $(cat /tmp/agent-dashboard.pid 2>/dev/null) 2>/dev/null; fuser -k 3200/tcp 2>/dev/null; sleep 1 && cd $HOME/.openclaw/workspace && nohup npx serve dashboard/dist -l 3200 -s --no-clipboard > /tmp/agent-dashboard.log 2>&1 & echo $! > /tmp/agent-dashboard.pid && sleep 2"
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/documents",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/documents 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/facts",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/facts 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/cost-libraries/:libraryVersionId/items",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/cost-libraries/test/items 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/assumptions",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/assumptions 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/scope-items",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/scope-items 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/takeoff",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/takeoff 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/pricing",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/pricing 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/exclusions",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/exclusions 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/risks",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/risks 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/review-summary",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/review-summary 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    },
+    {
+      "id": "endpoint_GET_/api/estimator/projects/:projectId/outputs",
+      "command": "curl -sf --max-time 5 http://localhost:3100/api/estimator/projects/test/outputs 2>&1",
+      "successCondition": "valid JSON response",
+      "maxAttempts": 3
+    }
+  ]
+}

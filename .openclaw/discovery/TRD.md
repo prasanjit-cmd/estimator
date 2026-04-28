@@ -17,6 +17,8 @@ Estimator is a local-first OpenClaw employee for multifamily exterior renovation
 9. Lead estimator reviews, edits, confirms quantities, resolves blockers, and approves final pricing.
 10. Estimator generates PDF, Markdown, and spreadsheet outputs only as approved/final when lead approval exists.
 
+---
+
 ## Skills & Workflow
 
 These are planned skill/workflow modules for the BUILD phase. Do not implement them during THINK.
@@ -78,6 +80,8 @@ Manual-only triggers:
 
 No scheduled reminders or autonomous background runs are required for the prototype.
 
+---
+
 ## External APIs & Tools
 
 Prototype integrations are local-first. No external network API is required.
@@ -123,6 +127,8 @@ Prototype integrations are local-first. No external network API is required.
 - Supplier quote systems.
 - Cloud document storage.
 - Live material-pricing APIs.
+
+---
 
 ## Database Schema
 
@@ -378,6 +384,8 @@ CREATE TABLE activity_events (
 CREATE INDEX idx_activity_events_project_time ON activity_events(project_id, created_at);
 ```
 
+---
+
 ## Cost Library Spreadsheet Schema
 
 Strict required columns for prototype import:
@@ -398,6 +406,8 @@ Strict required columns for prototype import:
 | `notes` | no | `Assumes occupied multifamily access` | Import notes |
 
 Rows with missing required columns, duplicate `item_code`, invalid numeric values, or unsupported `scope_category` fail validation.
+
+---
 
 ## API Endpoints
 
@@ -488,6 +498,8 @@ Custom endpoints exposed by the agent runtime for Mission Control/dashboard comp
 
 - `GET /api/estimator/projects/:projectId/outputs`
   - Returns artifact links, generated timestamps, package versions, and approval status.
+
+---
 
 ## Dashboard Pages
 
@@ -589,6 +601,8 @@ Components:
 - `data-table`
   - PDF, Markdown, and spreadsheet artifacts.
 
+---
+
 ## Vector Collections
 
 1. `estimator_project_documents`
@@ -611,6 +625,8 @@ Components:
    - Updated only when user explicitly records company standards.
    - Used to keep outputs consistent across estimates.
 
+---
+
 ## Triggers & Scheduling
 
 Prototype trigger policy: manual user action only.
@@ -632,6 +648,8 @@ Manual triggers:
 - Output generation.
 
 If reminders are added later, they should be configurable and disabled by default.
+
+---
 
 ## Environment Variables
 
@@ -680,6 +698,8 @@ Optional local tool variables:
   - Example: `0.15`
 
 No OAuth, cloud API keys, service accounts, developer tokens, or external credentials are required for the prototype.
+
+---
 
 ## Error Handling & Guardrails
 

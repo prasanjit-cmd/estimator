@@ -1,0 +1,1695 @@
+{
+  "agent": "Estimator",
+  "mode": "single-agent",
+  "skills": [
+    {
+      "id": "project-intake",
+      "name": "Project Intake",
+      "description": "Creates estimate projects, captures project metadata, pasted briefs, uploaded file references, and user role context.",
+      "dependencies": [],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH",
+        "ESTIMATOR_FILE_ROOT",
+        "ESTIMATOR_MAX_UPLOAD_MB"
+      ]
+    },
+    {
+      "id": "document-extraction",
+      "name": "Document Extraction",
+      "description": "Locally parses PDFs, spreadsheets, photos, and drawings/plans into extracted facts with page, sheet, snippet, and confidence traceability.",
+      "dependencies": [
+        "project-intake"
+      ],
+      "toolType": "cli",
+      "envVars": [
+        "ESTIMATOR_FILE_ROOT",
+        "ESTIMATOR_OCR_ENABLED",
+        "TESSERACT_CMD",
+        "ESTIMATOR_MAX_UPLOAD_MB"
+      ]
+    },
+    {
+      "id": "cost-library-import",
+      "name": "Cost Library Import",
+      "description": "Validates and imports strict user-uploaded cost-library spreadsheets, versions cost data, and records row-level validation errors.",
+      "dependencies": [
+        "project-intake"
+      ],
+      "toolType": "cli",
+      "envVars": [
+        "ESTIMATOR_DB_PATH",
+        "ESTIMATOR_FILE_ROOT",
+        "ESTIMATOR_COST_LIBRARY_MAX_AGE_DAYS"
+      ]
+    },
+    {
+      "id": "scope-breakdown",
+      "name": "Scope Breakdown",
+      "description": "Classifies project facts into exterior renovation scope categories and creates scope items, alternates, allowances, and likely exclusions.",
+      "dependencies": [
+        "document-extraction"
+      ],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH"
+      ]
+    },
+    {
+      "id": "assumption-qa",
+      "name": "Assumption QA",
+      "description": "Generates targeted missing-assumption questions and tracks answers, owners, impact, priority, and resolution status.",
+      "dependencies": [
+        "scope-breakdown"
+      ],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH"
+      ]
+    },
+    {
+      "id": "takeoff-register",
+      "name": "Takeoff Register",
+      "description": "Builds draft quantity records with source traceability, method, confidence, and human confirmation status.",
+      "dependencies": [
+        "scope-breakdown",
+        "assumption-qa"
+      ],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH"
+      ]
+    },
+    {
+      "id": "pricing-engine",
+      "name": "Pricing Engine",
+      "description": "Matches takeoff quantities to local cost-library items and calculates materials, labor, equipment, waste, markup, contingency, totals, and ranges.",
+      "dependencies": [
+        "takeoff-register",
+        "cost-library-import"
+      ],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH",
+        "ESTIMATOR_COST_LIBRARY_MAX_AGE_DAYS",
+        "ESTIMATOR_DEFAULT_MARKUP_PCT"
+      ]
+    },
+    {
+      "id": "exclusion-risk-review",
+      "name": "Exclusion and Risk Review",
+      "description": "Generates exclusions, clarifications, risk items, confidence impacts, and the lead-estimator review checklist.",
+      "dependencies": [
+        "pricing-engine",
+        "assumption-qa"
+      ],
+      "toolType": "api",
+      "envVars": [
+        "ESTIMATOR_DB_PATH"
+      ]
+    },
+    {
+      "id": "approval-output",
+      "name": "Approval and Output",
+      "description": "Enforces lead-estimator-only final pricing approval and generates PDF, Markdown, spreadsheet, and internal review outputs.",
+      "dependencies": [
+        "exclusion-risk-review",
+        "pricing-engine"
+      ],
+      "toolType": "cli",
+      "envVars": [
+        "ESTIMATOR_DB_PATH",
+        "ESTIMATOR_OUTPUT_ROOT",
+        "ESTIMATOR_REQUIRE_LEAD_APPROVAL",
+        "ESTIMATOR_ENABLE_EXTERNAL_INTEGRATIONS"
+      ]
+    }
+  ],
+  "workflow": {
+    "steps": [
+      {
+        "skillId": "project-intake",
+        "parallel": false,
+        "trigger": "create_estimate_project",
+        "writes": [
+          "estimate_projects",
+          "input_documents",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "document-extraction",
+        "parallel": true,
+        "trigger": "upload_documents",
+        "writes": [
+          "input_documents",
+          "extracted_facts",
+          "activity_events",
+          "vector:estimator_project_documents"
+        ]
+      },
+      {
+        "skillId": "cost-library-import",
+        "parallel": true,
+        "trigger": "import_cost_library",
+        "writes": [
+          "cost_library_versions",
+          "cost_items",
+          "activity_events",
+          "vector:estimator_cost_library_notes"
+        ]
+      },
+      {
+        "skillId": "scope-breakdown",
+        "parallel": false,
+        "trigger": "after_document_extraction_or_assumption_answer",
+        "writes": [
+          "scope_items",
+          "exclusions",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "assumption-qa",
+        "parallel": false,
+        "trigger": "after_scope_breakdown",
+        "writes": [
+          "assumptions",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "takeoff-register",
+        "parallel": false,
+        "trigger": "after_assumption_update_or_manual_refresh",
+        "writes": [
+          "takeoff_quantities",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "pricing-engine",
+        "parallel": false,
+        "trigger": "after_takeoff_or_cost_library_update",
+        "writes": [
+          "estimate_line_items",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "exclusion-risk-review",
+        "parallel": false,
+        "trigger": "request_review_summary_or_after_pricing",
+        "writes": [
+          "exclusions",
+          "risk_items",
+          "activity_events"
+        ]
+      },
+      {
+        "skillId": "approval-output",
+        "parallel": false,
+        "trigger": "approve_final_pricing_or_generate_package",
+        "writes": [
+          "approval_records",
+          "output_artifacts",
+          "activity_events",
+          "vector:estimator_approved_estimates"
+        ]
+      }
+    ],
+    "manualOnly": true,
+    "cronTriggers": []
+  },
+  "dataSchema": {
+    "engine": "sqlite",
+    "tables": [
+      {
+        "name": "estimate_projects",
+        "description": "One estimate job and its overall status.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Project identifier."
+          },
+          {
+            "name": "project_name",
+            "type": "TEXT NOT NULL",
+            "description": "Estimate project name."
+          },
+          {
+            "name": "client_name",
+            "type": "TEXT",
+            "description": "Client name."
+          },
+          {
+            "name": "property_name",
+            "type": "TEXT",
+            "description": "Property or community name."
+          },
+          {
+            "name": "location",
+            "type": "TEXT",
+            "description": "Project location."
+          },
+          {
+            "name": "building_count",
+            "type": "INTEGER",
+            "description": "Number of buildings."
+          },
+          {
+            "name": "unit_count",
+            "type": "INTEGER",
+            "description": "Number of multifamily units."
+          },
+          {
+            "name": "story_count",
+            "type": "INTEGER",
+            "description": "Typical story count."
+          },
+          {
+            "name": "renovation_type",
+            "type": "TEXT",
+            "description": "Defaults to multifamily_exterior."
+          },
+          {
+            "name": "status",
+            "type": "TEXT NOT NULL",
+            "description": "draft, awaiting_review, approved, archived."
+          },
+          {
+            "name": "created_by",
+            "type": "TEXT",
+            "description": "Creator identity."
+          },
+          {
+            "name": "lead_estimator",
+            "type": "TEXT",
+            "description": "Lead estimator identity."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          },
+          {
+            "name": "updated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Last update timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_estimate_projects_status(status)",
+          "idx_estimate_projects_updated_at(updated_at)"
+        ]
+      },
+      {
+        "name": "input_documents",
+        "description": "Uploaded local files and extraction state.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Document identifier."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "file_name",
+            "type": "TEXT NOT NULL",
+            "description": "Original file name."
+          },
+          {
+            "name": "file_type",
+            "type": "TEXT NOT NULL",
+            "description": "pdf, image, drawing, spreadsheet, text."
+          },
+          {
+            "name": "local_path",
+            "type": "TEXT NOT NULL",
+            "description": "Local storage path."
+          },
+          {
+            "name": "file_hash",
+            "type": "TEXT NOT NULL",
+            "description": "Content hash for dedupe/audit."
+          },
+          {
+            "name": "page_count",
+            "type": "INTEGER",
+            "description": "PDF page count."
+          },
+          {
+            "name": "sheet_count",
+            "type": "INTEGER",
+            "description": "Spreadsheet sheet count."
+          },
+          {
+            "name": "uploaded_by",
+            "type": "TEXT",
+            "description": "Uploader identity."
+          },
+          {
+            "name": "uploaded_at",
+            "type": "TEXT NOT NULL",
+            "description": "Upload timestamp."
+          },
+          {
+            "name": "extraction_status",
+            "type": "TEXT NOT NULL",
+            "description": "pending, complete, failed."
+          },
+          {
+            "name": "extraction_confidence",
+            "type": "REAL",
+            "description": "Overall extraction confidence."
+          },
+          {
+            "name": "notes",
+            "type": "TEXT",
+            "description": "Processing notes."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Record creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_input_documents_project(project_id)",
+          "idx_input_documents_hash(project_id,file_hash)"
+        ]
+      },
+      {
+        "name": "extracted_facts",
+        "description": "Normalized extracted project facts with source traceability.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Fact identifier."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "document_id",
+            "type": "TEXT",
+            "description": "FK input_documents.id."
+          },
+          {
+            "name": "fact_type",
+            "type": "TEXT NOT NULL",
+            "description": "Fact category."
+          },
+          {
+            "name": "fact_key",
+            "type": "TEXT NOT NULL",
+            "description": "Normalized key."
+          },
+          {
+            "name": "fact_value",
+            "type": "TEXT NOT NULL",
+            "description": "Extracted value."
+          },
+          {
+            "name": "source_page",
+            "type": "TEXT",
+            "description": "Page, sheet, or image reference."
+          },
+          {
+            "name": "source_snippet",
+            "type": "TEXT",
+            "description": "Source text/snippet."
+          },
+          {
+            "name": "extraction_method",
+            "type": "TEXT NOT NULL",
+            "description": "pdf, ocr, spreadsheet, user."
+          },
+          {
+            "name": "confidence",
+            "type": "REAL NOT NULL",
+            "description": "0 to 1 confidence."
+          },
+          {
+            "name": "review_status",
+            "type": "TEXT NOT NULL",
+            "description": "unreviewed, accepted, rejected."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_extracted_facts_project(project_id)",
+          "idx_extracted_facts_type(fact_type,fact_key)"
+        ]
+      },
+      {
+        "name": "cost_library_versions",
+        "description": "Immutable imports of strict local cost-library spreadsheets.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Library version id."
+          },
+          {
+            "name": "library_name",
+            "type": "TEXT NOT NULL",
+            "description": "Cost library name."
+          },
+          {
+            "name": "source_file_name",
+            "type": "TEXT NOT NULL",
+            "description": "Uploaded file name."
+          },
+          {
+            "name": "source_file_hash",
+            "type": "TEXT NOT NULL",
+            "description": "Uploaded file hash."
+          },
+          {
+            "name": "effective_date",
+            "type": "TEXT",
+            "description": "Cost effective date."
+          },
+          {
+            "name": "imported_by",
+            "type": "TEXT",
+            "description": "Importer identity."
+          },
+          {
+            "name": "imported_at",
+            "type": "TEXT NOT NULL",
+            "description": "Import timestamp."
+          },
+          {
+            "name": "validation_status",
+            "type": "TEXT NOT NULL",
+            "description": "valid or failed."
+          },
+          {
+            "name": "validation_errors_json",
+            "type": "TEXT",
+            "description": "JSON array of validation errors."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Record creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_cost_library_versions_effective_date(effective_date)"
+        ]
+      },
+      {
+        "name": "cost_items",
+        "description": "Unit cost and assembly records imported from a library version.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Cost item id."
+          },
+          {
+            "name": "library_version_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK cost_library_versions.id."
+          },
+          {
+            "name": "item_code",
+            "type": "TEXT NOT NULL",
+            "description": "Unique item code within version."
+          },
+          {
+            "name": "description",
+            "type": "TEXT NOT NULL",
+            "description": "Item description."
+          },
+          {
+            "name": "scope_category",
+            "type": "TEXT NOT NULL",
+            "description": "Exterior scope category."
+          },
+          {
+            "name": "unit",
+            "type": "TEXT NOT NULL",
+            "description": "Pricing unit."
+          },
+          {
+            "name": "material_unit_cost",
+            "type": "REAL",
+            "description": "Material cost per unit."
+          },
+          {
+            "name": "labor_unit_cost",
+            "type": "REAL",
+            "description": "Labor cost per unit."
+          },
+          {
+            "name": "equipment_unit_cost",
+            "type": "REAL",
+            "description": "Equipment cost per unit."
+          },
+          {
+            "name": "production_rate",
+            "type": "REAL",
+            "description": "Production rate."
+          },
+          {
+            "name": "waste_factor",
+            "type": "REAL",
+            "description": "Waste factor decimal."
+          },
+          {
+            "name": "default_markup_pct",
+            "type": "REAL",
+            "description": "Markup decimal."
+          },
+          {
+            "name": "notes",
+            "type": "TEXT",
+            "description": "Cost item notes."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Record creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_cost_items_library(library_version_id)",
+          "idx_cost_items_scope(scope_category)",
+          "unique_cost_item_code(library_version_id,item_code)"
+        ]
+      },
+      {
+        "name": "assumptions",
+        "description": "Open and answered estimate assumptions and targeted questions.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Assumption id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "question",
+            "type": "TEXT NOT NULL",
+            "description": "Question text."
+          },
+          {
+            "name": "category",
+            "type": "TEXT NOT NULL",
+            "description": "Scope or risk category."
+          },
+          {
+            "name": "impact",
+            "type": "TEXT NOT NULL",
+            "description": "Pricing, exclusion, quantity, or confidence impact."
+          },
+          {
+            "name": "owner_role",
+            "type": "TEXT",
+            "description": "sales, pm, lead_estimator."
+          },
+          {
+            "name": "answer",
+            "type": "TEXT",
+            "description": "Answer text."
+          },
+          {
+            "name": "answered_by",
+            "type": "TEXT",
+            "description": "Answering user."
+          },
+          {
+            "name": "answered_at",
+            "type": "TEXT",
+            "description": "Answer timestamp."
+          },
+          {
+            "name": "status",
+            "type": "TEXT NOT NULL",
+            "description": "open, answered, waived."
+          },
+          {
+            "name": "priority",
+            "type": "TEXT NOT NULL",
+            "description": "low, medium, high, critical."
+          },
+          {
+            "name": "source_fact_id",
+            "type": "TEXT",
+            "description": "FK extracted_facts.id."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_assumptions_project_status(project_id,status)",
+          "idx_assumptions_priority(priority)"
+        ]
+      },
+      {
+        "name": "scope_items",
+        "description": "Exterior renovation scope lines before pricing.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Scope item id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "scope_category",
+            "type": "TEXT NOT NULL",
+            "description": "siding, windows, roofing, decks_balconies, waterproofing, painting, general_conditions."
+          },
+          {
+            "name": "description",
+            "type": "TEXT NOT NULL",
+            "description": "Scope item description."
+          },
+          {
+            "name": "inclusion_status",
+            "type": "TEXT NOT NULL",
+            "description": "included, alternate, allowance, excluded."
+          },
+          {
+            "name": "source_fact_id",
+            "type": "TEXT",
+            "description": "FK extracted_facts.id."
+          },
+          {
+            "name": "confidence",
+            "type": "REAL NOT NULL",
+            "description": "0 to 1 confidence."
+          },
+          {
+            "name": "review_status",
+            "type": "TEXT NOT NULL",
+            "description": "draft, reviewed, approved."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          },
+          {
+            "name": "updated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Last update timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_scope_items_project(project_id)",
+          "idx_scope_items_category(scope_category)"
+        ]
+      },
+      {
+        "name": "takeoff_quantities",
+        "description": "Quantity register with source traceability and confirmation state.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Quantity id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "scope_item_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK scope_items.id."
+          },
+          {
+            "name": "quantity",
+            "type": "REAL NOT NULL",
+            "description": "Quantity value."
+          },
+          {
+            "name": "unit",
+            "type": "TEXT NOT NULL",
+            "description": "Unit of measure."
+          },
+          {
+            "name": "measurement_method",
+            "type": "TEXT NOT NULL",
+            "description": "extracted, inferred, user_provided, measured, placeholder."
+          },
+          {
+            "name": "source_document_id",
+            "type": "TEXT",
+            "description": "FK input_documents.id."
+          },
+          {
+            "name": "source_page",
+            "type": "TEXT",
+            "description": "Page/sheet reference."
+          },
+          {
+            "name": "source_snippet",
+            "type": "TEXT",
+            "description": "Source snippet."
+          },
+          {
+            "name": "confidence",
+            "type": "REAL NOT NULL",
+            "description": "0 to 1 confidence."
+          },
+          {
+            "name": "confirmed",
+            "type": "INTEGER NOT NULL",
+            "description": "0 or 1."
+          },
+          {
+            "name": "confirmed_by",
+            "type": "TEXT",
+            "description": "Reviewer identity."
+          },
+          {
+            "name": "confirmed_at",
+            "type": "TEXT",
+            "description": "Confirmation timestamp."
+          },
+          {
+            "name": "notes",
+            "type": "TEXT",
+            "description": "Quantity notes."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_takeoff_quantities_project(project_id)",
+          "idx_takeoff_quantities_confirmed(project_id,confirmed)"
+        ]
+      },
+      {
+        "name": "estimate_line_items",
+        "description": "Priced estimate lines with cost source, ranges, and override audit.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Line item id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "scope_item_id",
+            "type": "TEXT",
+            "description": "FK scope_items.id."
+          },
+          {
+            "name": "takeoff_quantity_id",
+            "type": "TEXT",
+            "description": "FK takeoff_quantities.id."
+          },
+          {
+            "name": "cost_item_id",
+            "type": "TEXT",
+            "description": "FK cost_items.id."
+          },
+          {
+            "name": "description",
+            "type": "TEXT NOT NULL",
+            "description": "Line description."
+          },
+          {
+            "name": "quantity",
+            "type": "REAL NOT NULL",
+            "description": "Priced quantity."
+          },
+          {
+            "name": "unit",
+            "type": "TEXT NOT NULL",
+            "description": "Unit."
+          },
+          {
+            "name": "material_cost",
+            "type": "REAL",
+            "description": "Material subtotal."
+          },
+          {
+            "name": "labor_cost",
+            "type": "REAL",
+            "description": "Labor subtotal."
+          },
+          {
+            "name": "equipment_cost",
+            "type": "REAL",
+            "description": "Equipment subtotal."
+          },
+          {
+            "name": "waste_cost",
+            "type": "REAL",
+            "description": "Waste subtotal."
+          },
+          {
+            "name": "subtotal",
+            "type": "REAL NOT NULL",
+            "description": "Pre-markup subtotal."
+          },
+          {
+            "name": "markup_pct",
+            "type": "REAL",
+            "description": "Markup decimal."
+          },
+          {
+            "name": "contingency_pct",
+            "type": "REAL",
+            "description": "Contingency decimal."
+          },
+          {
+            "name": "total",
+            "type": "REAL NOT NULL",
+            "description": "Total."
+          },
+          {
+            "name": "low_range_total",
+            "type": "REAL",
+            "description": "Low confidence range total."
+          },
+          {
+            "name": "high_range_total",
+            "type": "REAL",
+            "description": "High confidence range total."
+          },
+          {
+            "name": "pricing_status",
+            "type": "TEXT NOT NULL",
+            "description": "draft, blocked, reviewed, approved."
+          },
+          {
+            "name": "override_reason",
+            "type": "TEXT",
+            "description": "Required when manually overridden."
+          },
+          {
+            "name": "confidence",
+            "type": "REAL NOT NULL",
+            "description": "0 to 1 confidence."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          },
+          {
+            "name": "updated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Last update timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_estimate_line_items_project(project_id)",
+          "idx_estimate_line_items_status(project_id,pricing_status)"
+        ]
+      },
+      {
+        "name": "exclusions",
+        "description": "Client-facing and internal exclusions or clarifications.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Exclusion id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "scope_category",
+            "type": "TEXT NOT NULL",
+            "description": "Scope category."
+          },
+          {
+            "name": "statement",
+            "type": "TEXT NOT NULL",
+            "description": "Exclusion or clarification text."
+          },
+          {
+            "name": "client_facing",
+            "type": "INTEGER NOT NULL",
+            "description": "0 or 1."
+          },
+          {
+            "name": "source_type",
+            "type": "TEXT",
+            "description": "fact, assumption, risk, manual."
+          },
+          {
+            "name": "source_id",
+            "type": "TEXT",
+            "description": "Source record id."
+          },
+          {
+            "name": "review_status",
+            "type": "TEXT NOT NULL",
+            "description": "draft, reviewed, approved."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          },
+          {
+            "name": "updated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Last update timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_exclusions_project(project_id)",
+          "idx_exclusions_review_status(project_id,review_status)"
+        ]
+      },
+      {
+        "name": "risk_items",
+        "description": "Internal risk register and confidence-impact records.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Risk id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "risk_category",
+            "type": "TEXT NOT NULL",
+            "description": "Risk category."
+          },
+          {
+            "name": "description",
+            "type": "TEXT NOT NULL",
+            "description": "Risk description."
+          },
+          {
+            "name": "severity",
+            "type": "TEXT NOT NULL",
+            "description": "low, medium, high, critical."
+          },
+          {
+            "name": "probability",
+            "type": "TEXT NOT NULL",
+            "description": "low, medium, high."
+          },
+          {
+            "name": "pricing_impact",
+            "type": "TEXT",
+            "description": "Narrative pricing impact."
+          },
+          {
+            "name": "confidence_impact",
+            "type": "REAL",
+            "description": "Confidence impact."
+          },
+          {
+            "name": "mitigation",
+            "type": "TEXT",
+            "description": "Mitigation text."
+          },
+          {
+            "name": "owner_role",
+            "type": "TEXT",
+            "description": "Owner role."
+          },
+          {
+            "name": "status",
+            "type": "TEXT NOT NULL",
+            "description": "open, acknowledged, resolved."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Creation timestamp."
+          },
+          {
+            "name": "updated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Last update timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_risk_items_project(project_id)",
+          "idx_risk_items_status(project_id,status)"
+        ]
+      },
+      {
+        "name": "approval_records",
+        "description": "Append-only final pricing approval records.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Approval id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "approver",
+            "type": "TEXT NOT NULL",
+            "description": "Approver identity."
+          },
+          {
+            "name": "approver_role",
+            "type": "TEXT NOT NULL",
+            "description": "Must be lead_estimator for final approval."
+          },
+          {
+            "name": "approved_total",
+            "type": "REAL NOT NULL",
+            "description": "Approved total."
+          },
+          {
+            "name": "low_range_total",
+            "type": "REAL",
+            "description": "Approved low range."
+          },
+          {
+            "name": "high_range_total",
+            "type": "REAL",
+            "description": "Approved high range."
+          },
+          {
+            "name": "approval_notes",
+            "type": "TEXT",
+            "description": "Approval notes."
+          },
+          {
+            "name": "approved_at",
+            "type": "TEXT NOT NULL",
+            "description": "Approval timestamp."
+          },
+          {
+            "name": "package_version",
+            "type": "INTEGER NOT NULL",
+            "description": "Approved package version."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Record creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_approval_records_project(project_id)"
+        ]
+      },
+      {
+        "name": "output_artifacts",
+        "description": "Generated PDF, Markdown, and spreadsheet package files.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Artifact id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT NOT NULL",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "approval_record_id",
+            "type": "TEXT",
+            "description": "FK approval_records.id for final packages."
+          },
+          {
+            "name": "artifact_type",
+            "type": "TEXT NOT NULL",
+            "description": "pdf, markdown, spreadsheet."
+          },
+          {
+            "name": "local_path",
+            "type": "TEXT NOT NULL",
+            "description": "Local artifact path."
+          },
+          {
+            "name": "package_version",
+            "type": "INTEGER NOT NULL",
+            "description": "Package version."
+          },
+          {
+            "name": "generated_by",
+            "type": "TEXT",
+            "description": "Generator identity."
+          },
+          {
+            "name": "generated_at",
+            "type": "TEXT NOT NULL",
+            "description": "Generation timestamp."
+          },
+          {
+            "name": "status",
+            "type": "TEXT NOT NULL",
+            "description": "generated, failed, draft."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Record creation timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_output_artifacts_project(project_id)"
+        ]
+      },
+      {
+        "name": "activity_events",
+        "description": "Cross-cutting audit trail for all project mutations.",
+        "columns": [
+          {
+            "name": "id",
+            "type": "TEXT PRIMARY KEY",
+            "description": "Event id."
+          },
+          {
+            "name": "project_id",
+            "type": "TEXT",
+            "description": "FK estimate_projects.id."
+          },
+          {
+            "name": "event_type",
+            "type": "TEXT NOT NULL",
+            "description": "Event category."
+          },
+          {
+            "name": "actor",
+            "type": "TEXT",
+            "description": "Actor identity."
+          },
+          {
+            "name": "summary",
+            "type": "TEXT NOT NULL",
+            "description": "Human-readable summary."
+          },
+          {
+            "name": "payload_json",
+            "type": "TEXT",
+            "description": "Structured event payload."
+          },
+          {
+            "name": "created_at",
+            "type": "TEXT NOT NULL",
+            "description": "Event timestamp."
+          }
+        ],
+        "indexes": [
+          "idx_activity_events_project_time(project_id,created_at)"
+        ]
+      }
+    ],
+    "vectorCollections": [
+      {
+        "name": "estimator_project_documents",
+        "description": "Extracted document and OCR text for project-specific retrieval."
+      },
+      {
+        "name": "estimator_approved_estimates",
+        "description": "Approved scope summaries, exclusions, risk patterns, and review summaries."
+      },
+      {
+        "name": "estimator_cost_library_notes",
+        "description": "Cost item descriptions, notes, assembly assumptions, and aliases."
+      },
+      {
+        "name": "estimator_company_standards",
+        "description": "User-approved estimating standards and preferred checklist language."
+      }
+    ]
+  },
+  "apiEndpoints": [
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects",
+      "description": "List estimate projects with status, totals, confidence range, blockers, and last updated.",
+      "responseShape": "{ projects: ProjectSummary[], metrics: ProjectMetrics }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/projects",
+      "description": "Create an estimate project.",
+      "responseShape": "{ project_id: string, status: string }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId",
+      "description": "Return project header, extracted summary, totals, approval status, and package versions.",
+      "responseShape": "{ project: ProjectDetail, totals: Totals, approval: ApprovalState }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/documents",
+      "description": "Return uploaded documents and extraction state.",
+      "responseShape": "{ documents: Document[], metrics: DocumentMetrics }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/projects/:projectId/documents",
+      "description": "Register uploaded local files and start manual extraction workflow.",
+      "responseShape": "{ document_ids: string[], extraction_status: string }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/facts",
+      "description": "Return extracted facts with source traceability.",
+      "responseShape": "{ facts: ExtractedFact[] }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/cost-libraries/import",
+      "description": "Import and validate strict cost-library spreadsheet.",
+      "responseShape": "{ library_version_id: string, validation_status: string, validation_errors: ValidationError[] }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/cost-libraries/:libraryVersionId/items",
+      "description": "Return imported cost items and validation metadata.",
+      "responseShape": "{ library: CostLibraryVersion, items: CostItem[] }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/assumptions",
+      "description": "Return open and answered assumptions.",
+      "responseShape": "{ assumptions: Assumption[], metrics: AssumptionMetrics }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/projects/:projectId/assumptions/:assumptionId/answer",
+      "description": "Record an assumption answer and affected downstream items.",
+      "responseShape": "{ assumption: Assumption, affected_items: string[] }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/scope-items",
+      "description": "Return scope breakdown by category and inclusion status.",
+      "responseShape": "{ scope_items: ScopeItem[], categories: ScopeCategorySummary[] }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/takeoff",
+      "description": "Return quantity register with confidence and confirmation state.",
+      "responseShape": "{ quantities: TakeoffQuantity[], metrics: TakeoffMetrics }"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/estimator/projects/:projectId/takeoff/:quantityId",
+      "description": "Edit or confirm a takeoff quantity.",
+      "responseShape": "{ quantity: TakeoffQuantity, blockers: Blocker[] }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/pricing",
+      "description": "Return estimate line items, cost source, range, warnings, and totals.",
+      "responseShape": "{ line_items: EstimateLineItem[], totals: PricingTotals, warnings: Warning[] }"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/estimator/projects/:projectId/pricing/:lineItemId",
+      "description": "Edit pricing, override reason, markup, contingency, or cost mapping.",
+      "responseShape": "{ line_item: EstimateLineItem, totals: PricingTotals }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/exclusions",
+      "description": "Return exclusions and clarifications.",
+      "responseShape": "{ exclusions: Exclusion[], metrics: ExclusionMetrics }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/risks",
+      "description": "Return risk matrix.",
+      "responseShape": "{ risks: RiskItem[], severity_counts: Record<string, number> }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/review-summary",
+      "description": "Return lead-estimator review checklist, blockers, pricing warnings, and internal summary.",
+      "responseShape": "{ checklist: ReviewItem[], blockers: Blocker[], summary: string }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/projects/:projectId/approve",
+      "description": "Lead-estimator-only final pricing approval.",
+      "responseShape": "{ approval_record_id: string, package_version: number, status: string }"
+    },
+    {
+      "method": "POST",
+      "path": "/api/estimator/projects/:projectId/outputs/generate",
+      "description": "Generate PDF, Markdown, and spreadsheet artifacts with approval guardrails.",
+      "responseShape": "{ artifacts: OutputArtifact[], package_version: number }"
+    },
+    {
+      "method": "GET",
+      "path": "/api/estimator/projects/:projectId/outputs",
+      "description": "Return artifact links, timestamps, package versions, and approval status.",
+      "responseShape": "{ artifacts: OutputArtifact[] }"
+    }
+  ],
+  "dashboardPages": [
+    {
+      "path": "/estimator/projects",
+      "title": "Estimate Projects",
+      "description": "Portfolio overview for drafts, review queue, approved packages, and blockers.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Portfolio Metrics",
+          "dataSource": "/api/estimator/projects"
+        },
+        {
+          "type": "data-table",
+          "title": "Projects",
+          "dataSource": "/api/estimator/projects"
+        },
+        {
+          "type": "activity-feed",
+          "title": "Recent Estimate Activity",
+          "dataSource": "/api/estimator/projects"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId",
+      "title": "Estimate Detail",
+      "description": "Project header, scope breakdown, totals, confidence range, approval state, and activity.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Estimate Summary",
+          "dataSource": "/api/estimator/projects/:projectId"
+        },
+        {
+          "type": "data-table",
+          "title": "Scope Breakdown",
+          "dataSource": "/api/estimator/projects/:projectId/scope-items"
+        },
+        {
+          "type": "activity-feed",
+          "title": "Project Activity",
+          "dataSource": "/api/estimator/projects/:projectId"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/documents",
+      "title": "Documents & Extraction",
+      "description": "Uploaded files, extraction state, extracted facts, confidence, and source traceability.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Extraction Metrics",
+          "dataSource": "/api/estimator/projects/:projectId/documents"
+        },
+        {
+          "type": "data-table",
+          "title": "Documents",
+          "dataSource": "/api/estimator/projects/:projectId/documents"
+        },
+        {
+          "type": "data-table",
+          "title": "Extracted Facts",
+          "dataSource": "/api/estimator/projects/:projectId/facts"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/assumptions",
+      "title": "Assumptions & Questions",
+      "description": "Open questions, answered assumptions, owner roles, priority, and downstream impact.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Assumption Metrics",
+          "dataSource": "/api/estimator/projects/:projectId/assumptions"
+        },
+        {
+          "type": "data-table",
+          "title": "Open Questions",
+          "dataSource": "/api/estimator/projects/:projectId/assumptions"
+        },
+        {
+          "type": "data-table",
+          "title": "Answered Assumptions",
+          "dataSource": "/api/estimator/projects/:projectId/assumptions"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/takeoff",
+      "title": "Takeoff Register",
+      "description": "Quantity register with source, method, confidence, and confirmation state.",
+      "components": [
+        {
+          "type": "data-table",
+          "title": "Quantity Register",
+          "dataSource": "/api/estimator/projects/:projectId/takeoff"
+        },
+        {
+          "type": "bar-chart",
+          "title": "Quantities by Scope",
+          "dataSource": "/api/estimator/projects/:projectId/takeoff"
+        },
+        {
+          "type": "pie-chart",
+          "title": "Quantity Source Type",
+          "dataSource": "/api/estimator/projects/:projectId/takeoff"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/pricing",
+      "title": "Pricing",
+      "description": "Line item pricing, totals, ranges, missing costs, stale costs, and overrides.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Pricing Totals",
+          "dataSource": "/api/estimator/projects/:projectId/pricing"
+        },
+        {
+          "type": "data-table",
+          "title": "Line Items",
+          "dataSource": "/api/estimator/projects/:projectId/pricing"
+        },
+        {
+          "type": "bar-chart",
+          "title": "Total by Scope",
+          "dataSource": "/api/estimator/projects/:projectId/pricing"
+        },
+        {
+          "type": "activity-feed",
+          "title": "Pricing Changes",
+          "dataSource": "/api/estimator/projects/:projectId/pricing"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/exclusions-risks",
+      "title": "Exclusions & Risks",
+      "description": "Client-facing exclusions, internal risk register, severity distribution, and hidden-condition flags.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Risk and Exclusion Metrics",
+          "dataSource": "/api/estimator/projects/:projectId/review-summary"
+        },
+        {
+          "type": "data-table",
+          "title": "Exclusions",
+          "dataSource": "/api/estimator/projects/:projectId/exclusions"
+        },
+        {
+          "type": "data-table",
+          "title": "Risks",
+          "dataSource": "/api/estimator/projects/:projectId/risks"
+        },
+        {
+          "type": "bar-chart",
+          "title": "Risk Severity",
+          "dataSource": "/api/estimator/projects/:projectId/risks"
+        }
+      ]
+    },
+    {
+      "path": "/estimator/projects/:projectId/review",
+      "title": "Lead Review & Outputs",
+      "description": "Approval checklist, internal review summary, approval history, and package artifacts.",
+      "components": [
+        {
+          "type": "metric-cards",
+          "title": "Approval Readiness",
+          "dataSource": "/api/estimator/projects/:projectId/review-summary"
+        },
+        {
+          "type": "data-table",
+          "title": "Review Checklist",
+          "dataSource": "/api/estimator/projects/:projectId/review-summary"
+        },
+        {
+          "type": "activity-feed",
+          "title": "Approval History",
+          "dataSource": "/api/estimator/projects/:projectId"
+        },
+        {
+          "type": "data-table",
+          "title": "Output Artifacts",
+          "dataSource": "/api/estimator/projects/:projectId/outputs"
+        }
+      ]
+    }
+  ],
+  "triggers": [],
+  "subAgents": [],
+  "memoryAuthority": [],
+  "envVars": [
+    {
+      "key": "ESTIMATOR_DB_PATH",
+      "label": "Estimator SQLite Database Path",
+      "description": "Local SQLite database path for estimator structured data.",
+      "required": false,
+      "inputType": "text",
+      "defaultValue": "/root/.openclaw/workspace/estimator.sqlite",
+      "group": "Storage",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_FILE_ROOT",
+      "label": "Estimator File Root",
+      "description": "Local root for uploaded project documents and generated artifacts.",
+      "required": false,
+      "inputType": "text",
+      "defaultValue": "/root/.openclaw/workspace/estimator-files",
+      "group": "Storage",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_OUTPUT_ROOT",
+      "label": "Estimator Output Root",
+      "description": "Local root for generated PDF, Markdown, and spreadsheet estimate packages.",
+      "required": false,
+      "inputType": "text",
+      "defaultValue": "/root/.openclaw/workspace/estimator-files/outputs",
+      "group": "Storage",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_COST_LIBRARY_MAX_AGE_DAYS",
+      "label": "Cost Library Staleness Threshold",
+      "description": "Number of days before imported cost library items are treated as stale.",
+      "required": false,
+      "inputType": "number",
+      "defaultValue": "90",
+      "group": "Pricing",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_REQUIRE_LEAD_APPROVAL",
+      "label": "Require Lead Estimator Approval",
+      "description": "Enforces lead-estimator-only final pricing approval.",
+      "required": false,
+      "inputType": "boolean",
+      "defaultValue": "true",
+      "group": "Guardrails",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_ENABLE_EXTERNAL_INTEGRATIONS",
+      "label": "Enable External Integrations",
+      "description": "Must remain false for this local-first prototype unless future integrations are explicitly configured.",
+      "required": false,
+      "inputType": "boolean",
+      "defaultValue": "false",
+      "group": "Integrations",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "TESSERACT_CMD",
+      "label": "Tesseract Command Path",
+      "description": "Optional path to the local Tesseract OCR binary if OCR is installed.",
+      "required": false,
+      "inputType": "text",
+      "defaultValue": "/usr/bin/tesseract",
+      "group": "Document Processing",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_OCR_ENABLED",
+      "label": "Enable Local OCR",
+      "description": "Enables local OCR for scanned PDFs, drawings, and photos when Tesseract is available.",
+      "required": false,
+      "inputType": "boolean",
+      "defaultValue": "true",
+      "group": "Document Processing",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_MAX_UPLOAD_MB",
+      "label": "Maximum Upload Size MB",
+      "description": "Maximum accepted file size per uploaded document.",
+      "required": false,
+      "inputType": "number",
+      "defaultValue": "100",
+      "group": "Document Processing",
+      "populationStrategy": "static_default"
+    },
+    {
+      "key": "ESTIMATOR_DEFAULT_MARKUP_PCT",
+      "label": "Default Markup Percent",
+      "description": "Fallback markup decimal used only when a cost-library item lacks markup.",
+      "required": false,
+      "inputType": "number",
+      "defaultValue": "0.15",
+      "group": "Pricing",
+      "populationStrategy": "static_default"
+    }
+  ],
+  "notes": [
+    "No external integrations are enabled in the prototype.",
+    "No cron schedules are defined because the workflow is manual-only.",
+    "No memory authority marker is emitted because no named domain authorities were provided."
+  ]
+}
