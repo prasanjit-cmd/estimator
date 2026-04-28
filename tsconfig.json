@@ -11,6 +11,9 @@
     "resolveJsonModule": true,
     "declaration": true,
     "jsx": "react-jsx",
+    "types": [
+      "node"
+    ],
     "paths": {
       "@/*": [
         "./*"

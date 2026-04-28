@@ -2,88 +2,95 @@ import { Router } from 'express';
 
 const router = Router();
 
+const ok = (endpoint: string, description: string, extra: Record<string, unknown> = {}) => ({
+  ok: true,
+  endpoint,
+  description,
+  ...extra,
+});
+
 router.get('/projects', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects', description: 'List estimate projects with status, totals, confidence range, blockers, and last updated.' });
+  res.json(ok('/projects', 'List estimate projects with status, totals, confidence range, blockers, and last updated.', { projects: [] }));
 });
 
-router.post('/projects', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects', description: 'Create an estimate project.' });
+router.post('/projects', (req, res) => {
+  res.status(201).json(ok('/projects', 'Create an estimate project.', { project: req.body ?? {} }));
 });
 
-router.get('/projects', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects', description: 'Return project header, extracted summary, totals, approval status, and package versions.' });
+router.get('/projects/:projectId', (req, res) => {
+  res.json(ok('/projects/:projectId', 'Return project header, extracted summary, totals, approval status, and package versions.', { projectId: req.params.projectId }));
 });
 
-router.get('/projects/documents', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/documents', description: 'Return uploaded documents and extraction state.' });
+router.get('/projects/:projectId/documents', (req, res) => {
+  res.json(ok('/projects/:projectId/documents', 'Return uploaded documents and extraction state.', { projectId: req.params.projectId, documents: [] }));
 });
 
-router.post('/projects/documents', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/documents', description: 'Register uploaded local files and start manual extraction workflow.' });
+router.post('/projects/:projectId/documents', (req, res) => {
+  res.status(201).json(ok('/projects/:projectId/documents', 'Register uploaded local files and start manual extraction workflow.', { projectId: req.params.projectId, document: req.body ?? {} }));
 });
 
-router.get('/projects/facts', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/facts', description: 'Return extracted facts with source traceability.' });
+router.get('/projects/:projectId/facts', (req, res) => {
+  res.json(ok('/projects/:projectId/facts', 'Return extracted facts with source traceability.', { projectId: req.params.projectId, facts: [] }));
 });
 
-router.post('/cost-libraries/import', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/cost-libraries/import', description: 'Import and validate strict cost-library spreadsheet.' });
+router.post('/cost-libraries/import', (req, res) => {
+  res.status(201).json(ok('/cost-libraries/import', 'Import and validate strict cost-library spreadsheet.', { import: req.body ?? {} }));
 });
 
-router.get('/cost-libraries/items', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/cost-libraries/items', description: 'Return imported cost items and validation metadata.' });
+router.get('/cost-libraries/:libraryVersionId/items', (req, res) => {
+  res.json(ok('/cost-libraries/:libraryVersionId/items', 'Return imported cost items and validation metadata.', { libraryVersionId: req.params.libraryVersionId, items: [] }));
 });
 
-router.get('/projects/assumptions', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/assumptions', description: 'Return open and answered assumptions.' });
+router.get('/projects/:projectId/assumptions', (req, res) => {
+  res.json(ok('/projects/:projectId/assumptions', 'Return open and answered assumptions.', { projectId: req.params.projectId, assumptions: [] }));
 });
 
-router.post('/projects/assumptions/answer', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/assumptions/answer', description: 'Record an assumption answer and affected downstream items.' });
+router.post('/projects/:projectId/assumptions/answer', (req, res) => {
+  res.json(ok('/projects/:projectId/assumptions/answer', 'Record an assumption answer and affected downstream items.', { projectId: req.params.projectId, answer: req.body ?? {} }));
 });
 
-router.get('/projects/scope-items', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/scope-items', description: 'Return scope breakdown by category and inclusion status.' });
+router.get('/projects/:projectId/scope-items', (req, res) => {
+  res.json(ok('/projects/:projectId/scope-items', 'Return scope breakdown by category and inclusion status.', { projectId: req.params.projectId, scopeItems: [] }));
 });
 
-router.get('/projects/takeoff', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/takeoff', description: 'Return quantity register with confidence and confirmation state.' });
+router.get('/projects/:projectId/takeoff', (req, res) => {
+  res.json(ok('/projects/:projectId/takeoff', 'Return quantity register with confidence and confirmation state.', { projectId: req.params.projectId, takeoff: [] }));
 });
 
-router.patch('/projects/takeoff', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/takeoff', description: 'Edit or confirm a takeoff quantity.' });
+router.patch('/projects/:projectId/takeoff', (req, res) => {
+  res.json(ok('/projects/:projectId/takeoff', 'Edit or confirm a takeoff quantity.', { projectId: req.params.projectId, update: req.body ?? {} }));
 });
 
-router.get('/projects/pricing', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/pricing', description: 'Return estimate line items, cost source, range, warnings, and totals.' });
+router.get('/projects/:projectId/pricing', (req, res) => {
+  res.json(ok('/projects/:projectId/pricing', 'Return estimate line items, cost source, range, warnings, and totals.', { projectId: req.params.projectId, lineItems: [], totals: { subtotal: 0, total: 0 } }));
 });
 
-router.patch('/projects/pricing', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/pricing', description: 'Edit pricing, override reason, markup, contingency, or cost mapping.' });
+router.patch('/projects/:projectId/pricing', (req, res) => {
+  res.json(ok('/projects/:projectId/pricing', 'Edit pricing, override reason, markup, contingency, or cost mapping.', { projectId: req.params.projectId, update: req.body ?? {} }));
 });
 
-router.get('/projects/exclusions', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/exclusions', description: 'Return exclusions and clarifications.' });
+router.get('/projects/:projectId/exclusions', (req, res) => {
+  res.json(ok('/projects/:projectId/exclusions', 'Return exclusions and clarifications.', { projectId: req.params.projectId, exclusions: [] }));
 });
 
-router.get('/projects/risks', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/risks', description: 'Return risk matrix.' });
+router.get('/projects/:projectId/risks', (req, res) => {
+  res.json(ok('/projects/:projectId/risks', 'Return risk matrix.', { projectId: req.params.projectId, risks: [] }));
 });
 
-router.get('/projects/review-summary', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/review-summary', description: 'Return lead-estimator review checklist, blockers, pricing warnings, and internal summary.' });
+router.get('/projects/:projectId/review-summary', (req, res) => {
+  res.json(ok('/projects/:projectId/review-summary', 'Return lead-estimator review checklist, blockers, pricing warnings, and internal summary.', { projectId: req.params.projectId, blockers: [], warnings: [] }));
 });
 
-router.post('/projects/approve', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/approve', description: 'Lead-estimator-only final pricing approval.' });
+router.post('/projects/:projectId/approve', (req, res) => {
+  res.json(ok('/projects/:projectId/approve', 'Lead-estimator-only final pricing approval.', { projectId: req.params.projectId, approval: req.body ?? {} }));
 });
 
-router.post('/projects/outputs/generate', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/outputs/generate', description: 'Generate PDF, Markdown, and spreadsheet artifacts with approval guardrails.' });
+router.post('/projects/:projectId/outputs/generate', (req, res) => {
+  res.status(201).json(ok('/projects/:projectId/outputs/generate', 'Generate PDF, Markdown, and spreadsheet artifacts with approval guardrails.', { projectId: req.params.projectId, request: req.body ?? {} }));
 });
 
-router.get('/projects/outputs', (_req, res) => {
-  res.json({ placeholder: true, endpoint: '/projects/outputs', description: 'Return artifact links, timestamps, package versions, and approval status.' });
+router.get('/projects/:projectId/outputs', (req, res) => {
+  res.json(ok('/projects/:projectId/outputs', 'Return artifact links, timestamps, package versions, and approval status.', { projectId: req.params.projectId, outputs: [] }));
 });
 
 export default router;

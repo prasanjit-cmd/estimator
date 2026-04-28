@@ -3,7 +3,7 @@ import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import type { NextFunction, Request, Response } from 'express';
-import estimatorRouter from './routes/estimator';
+import estimatorRouter from './routes/estimator.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3100);
